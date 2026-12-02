@@ -24,7 +24,8 @@ def learn() -> None:
         ("First-choice Hill Climbing", "Checks neighbors in random order and accepts the first strictly shorter route. "
          "It often moves after fewer evaluations and may follow a different path."),
         ("Random-restart Hill Climbing", "Starts from the shared tour and makes additional seeded starts. "
-         "Every search draws from a shared evaluation budget. The returned tour is the shortest found across the searches."),
+         "A new start begins only after a search reaches a local minimum, and every search draws from one shared "
+         "evaluation budget. The returned tour is the shortest found across the searches."),
         ("Simulated Annealing", "Proposes one random neighbor per evaluation. Shorter and equal-cost moves are accepted. "
          "A longer move of cost Δ is accepted with probability exp(−Δ/T). As temperature T cools geometrically, "
          "longer moves become less likely. The algorithm remembers its best tour throughout."),

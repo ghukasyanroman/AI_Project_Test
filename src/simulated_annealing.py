@@ -1,11 +1,25 @@
 """Simulated annealing with a geometric schedule and best-found return."""
 
-from math import exp
+from math import ceil, exp, log
 
 from .search import BUDGET, NO_NEIGHBORS, SearchState, move_tolerance
 from .tsp import MOVE_TOL
 
 COOLED = "Minimum temperature reached"
+
+
+def cooling_for_budget(temperature: float, minimum_temperature: float, budget: int) -> float:
+    """Geometric factor that cools from T0 to Tmin over exactly `budget` evaluations."""
+    if budget < 1 or not 0 < minimum_temperature < temperature:
+        raise ValueError("Use a positive budget and 0 < Tmin < T0.")
+    return (minimum_temperature / temperature) ** (1 / budget)
+
+
+def evaluations_until_cool(temperature: float, minimum_temperature: float, cooling: float) -> int:
+    """Evaluations annealing performs before T drops to Tmin, ignoring the budget."""
+    if minimum_temperature >= temperature:
+        return 0
+    return ceil(log(minimum_temperature / temperature) / log(cooling))
 
 
 def acceptance_probability(delta: float, temperature: float, tolerance: float = MOVE_TOL) -> float:

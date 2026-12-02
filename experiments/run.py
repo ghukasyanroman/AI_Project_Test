@@ -9,7 +9,7 @@ from time import perf_counter
 
 import pandas as pd
 
-from src.experiments import BENCHMARK_SETTINGS, MASTER_SEED, map_suite, paired_summary, run_experiments, summarize
+from src.experiments import BENCHMARK_SETTINGS, MASTER_SEED, budget_settings, map_suite, paired_summary, run_experiments, summarize
 from src.search import STEEPEST
 
 
@@ -22,13 +22,13 @@ def main() -> None:
     parser.add_argument("--quick", action="store_true", help="One map per size, two trials and at most 2,000 evaluations.")
     parser.add_argument("--plots", action="store_true", help="Save an offline interactive HTML report.")
     args = parser.parse_args()
-    settings = replace(BENCHMARK_SETTINGS, operator=args.neighborhood, budget=args.budget)
+    settings = budget_settings(replace(BENCHMARK_SETTINGS, operator=args.neighborhood), args.budget)
     maps, trials = map_suite(args.master_seed), 10
     if args.quick:
         if args.output == Path("data"):
             parser.error("--quick requires a separate --output directory so it cannot replace the full results by default.")
         maps, trials = maps[::6], 2
-        settings = replace(settings, budget=min(settings.budget, 2_000))
+        settings = budget_settings(settings, min(settings.budget, 2_000))
     started = perf_counter()
     results = run_experiments(
         maps, trials, settings, trial_master=args.master_seed + 1,

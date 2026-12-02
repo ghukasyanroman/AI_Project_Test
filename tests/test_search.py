@@ -153,3 +153,20 @@ def test_all_demo_scenarios_and_map_closure():
     assert next(f.evaluation for f in anneal.frames if f.best_distance < anneal.starting_distance) == 3
     assert anneal.distance == pytest.approx(held_karp(SCENARIOS[next(k for k in SCENARIOS if k.startswith("C"))].instance).distance)
     assert len(d) == 4 and len({r.evaluations for r in d.values()}) > 1
+
+
+def test_cooling_for_budget_reaches_minimum_temperature_at_the_budget():
+    from src.simulated_annealing import cooling_for_budget, evaluations_until_cool
+
+    cooling = cooling_for_budget(28, 0.02, 80_000)
+    assert 28 * cooling ** 80_000 == pytest.approx(0.02)
+    assert evaluations_until_cool(28, 0.02, cooling) in (80_000, 80_001)
+
+
+def test_first_restart_search_is_not_cut_short_by_a_preallocated_share():
+    start = initial_tour(BASIC, distance_matrix(BASIC), "Random", 23)
+    alone = run_search(BASIC, start, STEEPEST, Settings(budget=400))
+    restart = run_search(BASIC, start, RESTART, Settings(budget=400, restarts=3))
+    first = restart.restarts[0]
+    assert first.evaluations == alone.evaluations and first.final_distance == alone.distance
+    assert restart.distance <= alone.distance

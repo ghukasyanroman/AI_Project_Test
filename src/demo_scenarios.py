@@ -23,7 +23,7 @@ class Scenario:
 
 SCENARIOS = {
     "A · First optimization": Scenario(
-        BASIC, (STEEPEST, ANNEALING), Settings(budget=220, cooling=0.97), 23,
+        BASIC, (STEEPEST, ANNEALING), Settings(budget=400, cooling=0.98458), 23,
         "Start with a crossing route and watch steepest hill climbing and annealing shorten it.",
     ),
     "B · A local minimum": Scenario(
@@ -36,7 +36,7 @@ SCENARIOS = {
         LOCAL_START,
     ),
     "D · Larger map": Scenario(
-        LARGE, ALGORITHMS, Settings(budget=60_000, cooling=0.9995, restarts=3), 23,
+        LARGE, ALGORITHMS, Settings(budget=60_000, cooling=0.9998964, restarts=3), 23,
         "Compare evaluation effort and measured runtime on a 150-location instance.",
     ),
 }

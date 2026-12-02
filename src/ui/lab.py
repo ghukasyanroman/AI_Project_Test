@@ -11,6 +11,7 @@ from ..maps import export_map, import_map, random_map, remove_location
 from ..metrics import gap_pct, improvement_pct
 from ..neighborhoods import moves
 from ..search import ALGORITHMS, ANNEALING, FIRST, STEEPEST, Result
+from ..simulated_annealing import evaluations_until_cool
 from ..tsp import COORD_LIMIT, MAX_LOCATIONS, MIN_LOCATIONS, Instance
 from ..visualization import CHART_CONFIG, COLORS, MAP_CONFIG, comparison_bar, progress_figure, route_figure
 from .state import Batch, Specification, execute, invalidate_fixed_start, load_scenario, matching_batch, set_map, specification
@@ -39,6 +40,11 @@ def settings_panel() -> None:
                             format="%.5f", key="cooling")
             st.number_input("Minimum temperature", min_value=0.0001, max_value=10_000.0, step=0.01,
                             format="%.4f", key="minimum_temperature")
+            state = st.session_state
+            if 0 < state.minimum_temperature < state.temperature and 0 < state.cooling < 1:
+                horizon = evaluations_until_cool(state.temperature, state.minimum_temperature, state.cooling)
+                note = ("before the budget runs out" if horizon < state.budget else "after the budget runs out")
+                st.caption(f"Annealing reaches Tmin after about {horizon:,} evaluations, {note}.")
 
 
 def _select_label(instance: Instance, location: int) -> str:
@@ -260,7 +266,10 @@ def _results(batch: Batch, *, detailed: bool) -> None:
         if len(results) > 1:
             method = st.selectbox("Show returned route", tuple(r.algorithm for r in results))
             result = next(r for r in results if r.algorithm == method)
-        _final_route(batch, result)
+        # A narrower column keeps the equal-aspect map from stretching across the page.
+        route_column, _ = st.columns((3, 2))
+        with route_column:
+            _final_route(batch, result)
         _restart_statistics(results)
         st.caption("Open Algorithm Explorer for saved decisions, or Compare Algorithms for side-by-side charts.")
         return
