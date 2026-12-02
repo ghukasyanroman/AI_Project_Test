@@ -89,11 +89,9 @@ def random_restart(state: SearchState) -> str:
             state.record("Restart", f"Search {index + 1} began from a newly generated tour.")
         offset, accepted_before = state.evaluations, state.accepted
         starting_distance = state.distance
-        # Share remaining evaluations across remaining searches and carry unused evaluations forward.
-        allowance = max(1, remaining // (count - index))
-        reason = climb(state, first=settings.restart_variant == FIRST, limit=offset + allowance)
-        if reason == BUDGET and offset + allowance < settings.budget:
-            reason = "Per-search evaluation allocation reached"
+        # Each search may use all remaining evaluations. A restart happens only after a search
+        # reaches a local minimum, so restarts never cut short a search that is still improving.
+        reason = climb(state, first=settings.restart_variant == FIRST, limit=settings.budget)
         state.restart_runs.append(
             RestartRun(
                 index, restart_seed, offset, state.evaluations - offset, state.accepted - accepted_before,

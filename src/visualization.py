@@ -10,25 +10,34 @@ from .experiments import SUMMARY_METRICS
 from .search import ANNEALING, FIRST, RESTART, STEEPEST, Frame, Result
 from .tsp import Instance, Tour
 
-INK = "#172e2e"
-MUTED = "#48615d"
-GRID = "#e5eeea"
-TEAL = "#08786b"
-EMBER = "#a74013"
-COLORS = {STEEPEST: TEAL, FIRST: "#2365af", RESTART: "#7448a8", ANNEALING: "#a84e15"}
+INK = "#10201e"
+MUTED = "#5b6e6a"
+GRID = "#edf2f0"
+AXIS = "#cfdcd8"
+TEAL = "#0b7066"
+EMBER = "#c2410c"
+DEPOT = "#f59f5b"
+FONT = "Inter, system-ui, -apple-system, Segoe UI, sans-serif"
+# Categorical order checked for color-vision-deficiency separation (all pairs) on a white surface.
+COLORS = {STEEPEST: "#0a9e85", FIRST: "#2563c9", RESTART: "#9b8cf0", ANNEALING: "#e8590c"}
 MAP_CONFIG = {"displaylogo": False, "scrollZoom": True, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 CHART_CONFIG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
 
 def _figure(height: int, x: str = "", y: str = "", *, map_view: bool = False) -> go.Figure:
     figure = go.Figure()
+    axis = {"gridcolor": GRID, "zeroline": False, "fixedrange": False, "showline": True, "linecolor": AXIS,
+            "ticks": "outside", "tickcolor": AXIS, "ticklen": 4, "tickfont": {"color": MUTED, "size": 12},
+            "title_font": {"color": MUTED, "size": 12.5}, "title_standoff": 10}
     figure.update_layout(
         template="plotly_white", height=height, paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
-        font={"family": "system-ui, sans-serif", "size": 13, "color": INK},
-        margin={"t": 14, "l": 12, "r": 18, "b": 12}, legend={"orientation": "h", "y": -0.2},
-        xaxis={"title": x, "gridcolor": GRID, "zeroline": False, "fixedrange": False},
-        yaxis={"title": y, "gridcolor": GRID, "zeroline": False, "fixedrange": False},
-        hoverlabel={"font_size": 14}, dragmode="pan" if map_view else "zoom",
+        font={"family": FONT, "size": 13, "color": INK},
+        margin={"t": 40, "l": 12, "r": 18, "b": 12},
+        legend={"orientation": "h", "x": 0, "xanchor": "left", "y": 1.02, "yanchor": "bottom",
+                "font": {"size": 12.5, "color": INK}, "bgcolor": "rgba(0,0,0,0)", "itemsizing": "constant"},
+        xaxis={"title": x, **axis}, yaxis={"title": y, **axis},
+        hoverlabel={"font": {"family": FONT, "size": 13, "color": INK}, "bgcolor": "#ffffff", "bordercolor": AXIS},
+        dragmode="pan" if map_view else "zoom", bargap=0.28, bargroupgap=0.08,
     )
     return figure
 
@@ -62,11 +71,13 @@ def route_figure(
     fig = _figure(height, "X coordinate", "Y coordinate", map_view=True)
     if tour is not None:
         x, y = zip(*instance.route_points(tour))
-        fig.add_scatter(x=x, y=y, mode="lines", line={"color": color, "width": 2.5},
-                        name=name, hoverinfo="skip", opacity=0.82 if before is None else 0.38)
+        fig.add_scatter(x=x, y=y, mode="lines", line={"color": color, "width": 9}, opacity=0.12,
+                        showlegend=False, hoverinfo="skip")
+        fig.add_scatter(x=x, y=y, mode="lines", line={"color": color, "width": 2.75},
+                        name=name, hoverinfo="skip", opacity=0.95 if before is None else 0.38)
         if before is not None:
             original, updated = _edges(instance, before), _edges(instance, tour)
-            _draw_edges(fig, instance, original - updated, "Removed", "#64748b", "dot")
+            _draw_edges(fig, instance, original - updated, "Removed", "#94a3a0", "dot")
             _draw_edges(fig, instance, updated - original, "Added", EMBER if worse else TEAL, "solid")
     visit = {stop: i for i, stop in enumerate(tour or (), start=1)}
     stops = instance.stops
@@ -74,8 +85,9 @@ def route_figure(
         x, y = zip(*(instance.points[i] for i in stops))
         fig.add_scatter(
             x=x, y=y, mode="markers+text" if labels else "markers", name="Delivery stops",
-            marker={"color": "#284741", "size": 9 if labels else 6, "line": {"color": "white", "width": 1}},
+            marker={"color": "#ffffff", "size": 11 if labels else 7, "line": {"color": INK, "width": 2}},
             text=[str(i + 1) for i in stops], textposition="top center",
+            textfont={"size": 11.5, "color": MUTED},
             customdata=[f"Stop {i + 1}" + (f" · Visit {visit[i]}" if i in visit else "") for i in stops],
             hovertemplate="%{customdata}<br>X %{x:.2f} · Y %{y:.2f}<extra></extra>",
         )
@@ -84,7 +96,8 @@ def route_figure(
         fig.add_scatter(
             x=[x], y=[y], mode="markers+text" if labels else "markers", text=["Depot"],
             textposition="top center", name="Depot",
-            marker={"color": EMBER, "size": 15, "symbol": "diamond", "line": {"color": "white", "width": 1.5}},
+            marker={"color": DEPOT, "size": 17, "symbol": "diamond", "line": {"color": INK, "width": 2}},
+            textfont={"size": 12, "color": INK},
             hovertemplate="Depot %{text}<br>X %{x:.2f} · Y %{y:.2f}<extra></extra>" if not labels
             else "Depot<br>X %{x:.2f} · Y %{y:.2f}<extra></extra>",
         )
@@ -109,7 +122,7 @@ def progress_figure(results: tuple[Result, ...], measure: str, frame: Frame | No
         fig.add_scatter(
             x=[item.evaluation for item in frames], y=[getattr(item, measure) for item in frames],
             mode="lines+markers" if len(frames) < 3 else "lines",
-            line={"color": color, "width": 2.5, "shape": "linear" if measure == "temperature" else "hv"},
+            line={"color": color, "width": 2, "shape": "linear" if measure == "temperature" else "hv"},
             name=result.algorithm, hovertemplate="%{x:,} evaluations<br>%{y:.4g}<extra>%{fullData.name}</extra>",
         )
         if measure != "temperature":
@@ -117,7 +130,7 @@ def progress_figure(results: tuple[Result, ...], measure: str, frame: Frame | No
                 if item.event == "Restart":
                     fig.add_vline(x=item.evaluation, line_dash="dot", line_color=color, opacity=0.45)
     if frame is not None:
-        fig.add_vline(x=frame.evaluation, line_color="#5c6d69", line_dash="dash")
+        fig.add_vline(x=frame.evaluation, line_color=MUTED, line_dash="dash", line_width=1.5)
     fig.update_xaxes(rangemode="tozero")
     return fig
 
@@ -127,6 +140,7 @@ def comparison_bar(results: tuple[Result, ...], metric: str, label: str) -> go.F
     fig.add_bar(
         x=[result.algorithm for result in results], y=[getattr(result, metric) for result in results],
         marker_color=[COLORS[result.algorithm] for result in results],
+        marker_cornerradius=4, marker_line_width=0,
         hovertemplate="%{x}<br>%{y:,.3f}<extra></extra>",
     )
     fig.update_yaxes(rangemode="tozero")
@@ -138,7 +152,7 @@ def benchmark_figure(summary: pd.DataFrame, metric: str) -> go.Figure:
     selected = summary.loc[(summary["metric"] == metric) & summary["mean"].notna()]
     for method, group in selected.groupby("algorithm", sort=False):
         fig.add_bar(x=group["map_size"].astype(str), y=group["mean"], name=method,
-                    marker_color=COLORS[method],
+                    marker_color=COLORS[method], marker_cornerradius=4, marker_line_width=0,
                     hovertemplate="%{x} locations<br>%{y:,.3f}<extra>%{fullData.name}</extra>")
     fig.update_layout(barmode="group")
     fig.update_xaxes(type="category", categoryorder="array",
@@ -160,8 +174,8 @@ def benchmark_html(summary: pd.DataFrame) -> str:
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" '
         'content="width=device-width, initial-scale=1"><title>Route Lab benchmark charts</title>'
-        '<style>body{font:16px system-ui;color:#172e2e;max-width:1050px;margin:2rem auto;padding:1rem}'
-        'h2{margin-top:2rem}</style><h1>Delivery Route Optimization Lab</h1>'
+        '<style>body{font:16px Inter,system-ui,sans-serif;color:#10201e;max-width:1050px;margin:2rem auto;padding:1rem}'
+        'h1{letter-spacing:-.03em}h2{margin-top:2rem;font-size:1.15rem;color:#073b35}</style><h1>Delivery Route Optimization Lab</h1>'
         '<p>Benchmark means across paired trials. Exact metrics appear only where the optimum is known.</p>'
         + "".join(figures) + "</html>"
     )

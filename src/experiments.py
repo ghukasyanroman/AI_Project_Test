@@ -12,11 +12,22 @@ from .initialization import initial_tour
 from .maps import random_map
 from .metrics import gap_pct, improvement_pct, optimal_hit
 from .search import ALGORITHMS, ANNEALING, RESTART, Settings, run_search
+from .simulated_annealing import cooling_for_budget
 from .tsp import Instance, distance_matrix
 
 SIZES = (10, 25, 50, 100, 200)
 MASTER_SEED = 246346
-BENCHMARK_SETTINGS = Settings(budget=80_000, temperature=28, cooling=0.9998, minimum_temperature=0.02)
+BENCHMARK_BUDGET = 80_000
+
+
+def budget_settings(settings: Settings, budget: int) -> Settings:
+    """Change the budget and refit annealing so it cools to Tmin exactly when the budget runs out."""
+    cooling = cooling_for_budget(settings.temperature, settings.minimum_temperature, budget)
+    return replace(settings, budget=budget, cooling=cooling)
+
+
+# Annealing cools from T0 to Tmin over the full budget, so every method has the same evaluation ceiling.
+BENCHMARK_SETTINGS = budget_settings(Settings(temperature=28, minimum_temperature=0.02), BENCHMARK_BUDGET)
 SUMMARY_METRICS = {
     "final_distance": "Final distance",
     "improvement_pct": "Improvement (%)",

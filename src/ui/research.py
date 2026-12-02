@@ -8,10 +8,10 @@ import pandas as pd
 import streamlit as st
 
 from ..experiments import (
-    BENCHMARK_SETTINGS, SUMMARY_METRICS, ExperimentMap, paired_summary, run_experiments, summarize,
+    BENCHMARK_SETTINGS, SUMMARY_METRICS, ExperimentMap, budget_settings, paired_summary, run_experiments, summarize,
 )
 from ..maps import random_map
-from ..search import STEEPEST
+from ..search import BUDGET, RESTART, STEEPEST
 from ..tsp import MIN_LOCATIONS
 from ..visualization import CHART_CONFIG, benchmark_figure, benchmark_html
 
@@ -32,16 +32,18 @@ def experiments_page() -> None:
         except FileNotFoundError:
             st.error("Saved results are unavailable. Generate them with python -m experiments.run.")
         else:
-            a, b, c = st.columns(3)
-            a.metric("Random maps", metadata["maps"])
-            b.metric("Paired trials per map", metadata["trials_per_map"])
-            c.metric("Recorded algorithm runs", len(results))
+            for column, (label, value) in zip(st.columns(3), (
+                ("Random maps", metadata["maps"]), ("Paired trials per map", metadata["trials_per_map"]),
+                ("Recorded algorithm runs", len(results)),
+            )):
+                column.container(border=True).metric(label, value)
             settings = metadata["settings"]
             st.caption(
                 f"{settings['operator']} · {settings['budget']:,} evaluations per method · "
                 f"map seed {metadata['map_master_seed']} · trial seed {metadata['trial_master_seed']}. "
                 "The recorded runtimes describe the machine that generated this dataset."
             )
+            _insights(results)
             _report(results, "benchmark")
     else:
         _quick_experiment()
@@ -54,6 +56,46 @@ def experiments_page() -> None:
             "Only the 10-location maps have Held–Karp optima. "
             "Compare paired differences to control for variation in map difficulty."
         )
+
+
+def _insights(results: pd.DataFrame) -> None:
+    """Plain-language reading of the benchmark, computed from the recorded runs."""
+    means = results.groupby(["map_size", "algorithm"])["final_distance"].mean().unstack()
+    capped = (results.assign(capped=results["termination_reason"].eq(BUDGET))
+              .groupby(["map_size", "algorithm"])["capped"].mean().unstack())
+    lines = []
+    for size, row in means.iterrows():
+        ranked = row.sort_values()
+        winner, runner_up = ranked.index[0], ranked.index[1]
+        margin = 100 * (ranked.iloc[1] - ranked.iloc[0]) / ranked.iloc[0]
+        line = (f"**{size} locations:** {winner} had the shortest mean route ({ranked.iloc[0]:,.1f}), "
+                f"{margin:.1f}% ahead of {runner_up}.")
+        # Random restart always spends its leftover budget, so it only counts as cut short when its first
+        # (steepest) search was too.
+        steepest_capped = STEEPEST in capped.columns and capped.loc[size, STEEPEST] >= 0.5
+        stuck = [m for m in (STEEPEST, RESTART) if m in capped.columns and steepest_capped]
+        if stuck:
+            line += (f" {' and '.join(stuck)} used the whole budget before reaching a local minimum "
+                     f"in most runs, so {'their routes were' if len(stuck) > 1 else 'its route was'} "
+                     "still improving when the search stopped.")
+        lines.append(line)
+    with st.container(border=True):
+        st.markdown("#### What the benchmark shows")
+        st.markdown("\n".join(f"- {line}" for line in lines))
+        st.markdown(
+            "Every method has the same ceiling of neighbor evaluations, so this measures route quality "
+            "**per unit of search effort**. Steepest HC scans the whole 2-opt neighborhood before each move, "
+            "which is about n²/2 evaluations, so on large maps it can make only a few moves within the budget. "
+            "First-choice HC moves as soon as it finds any improvement, which is why it scales much better. "
+            "Annealing cools from T₀ to Tmin over exactly the budget, and its occasional longer moves help it "
+            "escape local minima."
+        )
+        exact = results[results["optimal_hit"].notna()]
+        if not exact.empty:
+            hits = (exact.assign(hit=exact["optimal_hit"].astype(bool))
+                    .groupby("algorithm")["hit"].mean().sort_values(ascending=False))
+            rates = ", ".join(f"{method} {100 * rate:.0f}%" for method, rate in hits.items())
+            st.markdown(f"On maps small enough for the exact Held–Karp optimum, the optimal-hit rates were: {rates}.")
 
 
 def _quick_experiment() -> None:
@@ -78,7 +120,7 @@ def _quick_experiment() -> None:
                                  seed if source == "New seeded map" else None, active)
             with st.spinner("Running paired trials…"):
                 results = run_experiments(
-                    [item], trials, replace(BENCHMARK_SETTINGS, operator=operator, budget=budget),
+                    [item], trials, budget_settings(replace(BENCHMARK_SETTINGS, operator=operator), budget),
                     trial_master=seed, separate_timing=False,
                 )
             st.session_state.quick_results = results
